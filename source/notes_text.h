@@ -15,7 +15,7 @@
 #define NOTES_R3 NOTES_BUTTON("ANALOG_RB")
 #define NOTES_DRAW NOTES_R "+" NOTES_X "+" NOTES_A
 
-enum { TYPE5_NOTES_PAGES = 4 };
+enum { TYPE5_NOTES_PAGES = 5 };
 
 static const char *const type5_notes_chinese[TYPE5_NOTES_PAGES] = {
     NOTES_HEADING("【操作类型5】")
@@ -50,12 +50,22 @@ static const char *const type5_notes_chinese[TYPE5_NOTES_PAGES] = {
 
     NOTES_HEADING("【特色操作】")
     NOTES_HEADING("适用范围与锁定选项")
-    "･武器改键适用于全部14种猎人武器。\r\n"
+    "･改键适用于全部14种猎人武器和猎猫。\r\n"
     "･使用武器改键时，将「R摇杆的动作」设为类型1。\r\n"
     "･骑乘与固定弩台使用游戏原生操作。\r\n"
     "･为避免冲突，以下选项在类型5下置灰并锁定。\r\n"
     "  L/R键的动作、L摇杆的动作、弩炮瞄准类型、弓操作类型、弓瞄准取消。\r\n"
     "･切回类型1～4后，恢复原先保存的设置。",
+
+    NOTES_HEADING("【特色操作】")
+    NOTES_HEADING("猎猫")
+    "･收武时按" NOTES_ZR "，使出原" NOTES_DRAW "的拔武防御。\r\n"
+    "･持武时按住" NOTES_ZR "防御，按" NOTES_ZR "+" NOTES_Y "使用支援行动。\r\n"
+    "･用原来的键蓄力回力标，蓄力时按住" NOTES_ZL "瞄准。\r\n"
+    "･猫式火龙车用" NOTES_ZL "开镜瞄准。\r\n"
+    "･持武按住" NOTES_R "，动作允许时收武，推动摇杆接冲刺。\r\n"
+    "･收武时按" NOTES_R "+" NOTES_B "潜地，按住" NOTES_L "打开支援行动列表。\r\n"
+    "･台阶起跳沿用原生空中动作。",
 };
 
 static const char *const type5_notes_english[TYPE5_NOTES_PAGES] = {
@@ -93,11 +103,21 @@ static const char *const type5_notes_english[TYPE5_NOTES_PAGES] = {
 
     NOTES_HEADING("Unique Controls")
     NOTES_HEADING("Supported Weapons and Locked Settings")
-    "Weapon changes cover all 14 hunter weapon types.\r\n"
+    "Control changes cover all 14 hunter weapon types and Prowlers.\r\n"
     "Set the right-stick action to Type 1 to use the weapon changes.\r\n"
     "Mounting and fixed ballistae use the game's original controls.\r\n"
     "Type 5 locks shoulder swapping, left-stick action, bowgun aiming,\r\n"
     "bow controls, and bow aim cancel. Types 1–4 restore the saved values.",
+
+    NOTES_HEADING("Unique Controls")
+    NOTES_HEADING("Prowler")
+    "With your weapon away, press " NOTES_ZR " to draw into guard as with " NOTES_DRAW ".\r\n"
+    "Hold " NOTES_ZR " to guard. Press " NOTES_ZR "+" NOTES_Y " to use a Support Move.\r\n"
+    "Charge a boomerang with its usual button, then hold " NOTES_ZL " to aim.\r\n"
+    "Use " NOTES_ZL " to aim the Rath-of-Meow tank.\r\n"
+    "Hold " NOTES_R " to sheathe when able. Keep moving to sprint.\r\n"
+    "While sheathed, " NOTES_R "+" NOTES_B " burrows. Hold " NOTES_L " for Support Moves.\r\n"
+    "Ledge jumps use the original aerial moves.",
 };
 
 #endif

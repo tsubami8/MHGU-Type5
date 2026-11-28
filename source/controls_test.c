@@ -123,6 +123,68 @@ int type5_test(void)
         CHECK(MAP(ground, BTN_R | BTN_ZR, false) == BTN_R);
     }
     CHECK(type5_weapon_context(5, false, true, 4, 0) == CTX_NATIVE);
-    CHECK(type5_weapon_context(15, false, true, 4, 0) == CTX_NATIVE);
+
+    CHECK(type5_weapon_context(TYPE5_PROWLER, false, false, 1, 0) == CTX_PROWLER_SHEATHED);
+    CHECK(type5_weapon_context(TYPE5_PROWLER, false, false, 1, 227) == CTX_PROWLER_SHEATHED);
+    CHECK(type5_weapon_context(TYPE5_PROWLER, false, false, 2, 2) == CTX_PROWLER_SHEATHED);
+    CHECK(type5_weapon_context(TYPE5_PROWLER, false, false, 2, 33) == CTX_PROWLER_SHEATHED);
+    CHECK(type5_weapon_context(TYPE5_PROWLER, false, false, 2, 38) == CTX_PROWLER_BRAKE);
+    CHECK(type5_weapon_context(TYPE5_PROWLER, false, false, 2, 39) == CTX_PROWLER_SHEATHED);
+    CHECK(type5_weapon_context(TYPE5_PROWLER, false, false, 2, 34) == CTX_PROWLER_RECOVERY);
+    CHECK(type5_weapon_context(TYPE5_PROWLER, false, false, 1, 221) == CTX_PROWLER_RECOVERY);
+    CHECK(type5_weapon_context(TYPE5_PROWLER, false, false, 4, 0) == CTX_PROWLER_RECOVERY);
+    CHECK(type5_weapon_context(TYPE5_PROWLER, true, false, 4, 0) == CTX_PROWLER_DRAWN);
+    CHECK(type5_weapon_context(TYPE5_PROWLER, true, false, 0x10, 3) == CTX_PROWLER_CHARGE);
+    CHECK(type5_weapon_context(TYPE5_PROWLER, true, false, 0x10, 53) == CTX_PROWLER_CHARGE);
+    CHECK(type5_weapon_context(TYPE5_PROWLER, true, false, 0x10, 4) == CTX_PROWLER_DRAWN);
+
+    state = (Type5State){0};
+    CHECK(MAP(CTX_PROWLER_SHEATHED, BTN_R | BTN_B | BTN_ZR, true) == (BTN_R | BTN_B));
+    CHECK(MAP(CTX_PROWLER_RECOVERY, BTN_R | BTN_B, false) == (BTN_R | BTN_B));
+    CHECK(MAP(CTX_PROWLER_RECOVERY, BTN_ZR, false) == 0);
+    CHECK(MAP(CTX_PROWLER_SHEATHED, BTN_ZR, true) == 0);
+    CHECK(MAP(CTX_PROWLER_SHEATHED, 0, true) == 0);
+    CHECK(MAP(CTX_PROWLER_SHEATHED, BTN_ZR, true) == (BTN_R | BTN_X | BTN_A));
+    CHECK(MAP(CTX_PROWLER_DRAWN, BTN_ZR, true) == BTN_R);
+    CHECK(MAP(CTX_PROWLER_DRAWN, BTN_ZR | BTN_Y, true) == (BTN_R | BTN_Y));
+    CHECK(MAP(CTX_PROWLER_DRAWN, BTN_L | BTN_ZR | BTN_Y, true) == (BTN_L | BTN_Y));
+    CHECK(MAP(CTX_PROWLER_DRAWN, BTN_R | BTN_Y, true) == BTN_Y);
+    CHECK(MAP(CTX_PROWLER_DRAWN, BTN_ZL | BTN_A, false) == BTN_A);
+    CHECK(MAP(CTX_PROWLER_CHARGE, BTN_ZL | BTN_A, false) == (BTN_R | BTN_A));
+    CHECK(MAP(CTX_PROWLER_CHARGE, BTN_ZR | BTN_A, false) == BTN_A);
+    CHECK(MAP(CTX_PROWLER_CHARGE, BTN_ZL | BTN_A | BTN_Y, false) == (BTN_A | BTN_Y));
+    CHECK(MAP(CTX_PROWLER_CHARGE, BTN_ZR | BTN_A | BTN_Y, false) == (BTN_A | BTN_Y));
+
+    state = (Type5State){0};
+    CHECK(MAP(CTX_PROWLER_CHARGE, BTN_R | BTN_A, false) == BTN_A);
+    CHECK(MAP(CTX_PROWLER_DRAWN, BTN_R, false) == 0);
+    CHECK(MAP(CTX_PROWLER_DRAWN, BTN_R, true) == BTN_Y);
+    CHECK(MAP(CTX_PROWLER_DRAWN, BTN_R, false) == 0);
+    CHECK(MAP(CTX_PROWLER_RECOVERY, BTN_R, false) == BTN_R);
+    CHECK(MAP(CTX_PROWLER_SHEATHED, BTN_R, true) == BTN_R);
+    CHECK(MAP(CTX_PROWLER_RECOVERY, BTN_R | BTN_ZR, false) == BTN_R);
+    CHECK(MAP(CTX_PROWLER_RECOVERY, BTN_R | BTN_ZR, false) == BTN_R);
+    CHECK(MAP(CTX_PROWLER_SHEATHED, BTN_R | BTN_ZR, true) == BTN_R);
+
+    state = (Type5State){0};
+    CHECK(MAP(CTX_PROWLER_DRAWN, BTN_R, true) == BTN_Y);
+    CHECK(MAP(CTX_PROWLER_RECOVERY, BTN_R, false) == BTN_R);
+    CHECK(MAP(CTX_PROWLER_SHEATHED, BTN_R, false) == BTN_R);
+    CHECK(MAP(CTX_PROWLER_SHEATHED, 0, false) == 0);
+    CHECK(MAP(CTX_PROWLER_SHEATHED, BTN_ZR, false) == (BTN_R | BTN_X | BTN_A));
+
+    state = (Type5State){0};
+    CHECK(MAP(CTX_PROWLER_BRAKE, BTN_ZR, false) == 0);
+    CHECK(MAP(CTX_PROWLER_BRAKE, 0, false) == 0);
+    CHECK(MAP(CTX_PROWLER_SHEATHED, 0, false) == (BTN_R | BTN_X | BTN_A));
+    CHECK(MAP(CTX_PROWLER_SHEATHED, 0, false) == 0);
+    CHECK(MAP(CTX_PROWLER_BRAKE, BTN_ZR, false) == 0);
+    CHECK(MAP(CTX_PROWLER_RECOVERY, 0, false) == 0);
+    CHECK(MAP(CTX_PROWLER_SHEATHED, 0, false) == 0);
+
+    state = (Type5State){0};
+    CHECK(MAP(CTX_PROWLER_CART, BTN_R | BTN_A | BTN_B, false) == (BTN_A | BTN_B));
+    CHECK(MAP(CTX_PROWLER_CART, BTN_ZL | BTN_X, false) == (BTN_R | BTN_X));
+    CHECK(MAP(CTX_PROWLER_CART, BTN_ZR | BTN_Y, false) == BTN_Y);
     return 0;
 }

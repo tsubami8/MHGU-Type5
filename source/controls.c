@@ -1,5 +1,22 @@
 #include "controls.h"
 
+static enum Type5Context prowler_context(bool drawn, unsigned group, unsigned action)
+{
+    if (drawn) {
+        // Both boomerang charge actions use the native boomerang aim camera.
+        if (group == 0x10 && (action == 3 || action == 53)) return CTX_PROWLER_CHARGE;
+        return CTX_PROWLER_DRAWN;
+    }
+    // Braking after a sprint does not accept the native draw chord until walking resumes.
+    if (group == 2 && action == 38) return CTX_PROWLER_BRAKE;
+    // Action 227 is the idle animation. Let the native command table handle the chord.
+    const bool on_foot = group == 2 && (action <= 3 || action == 33 || action == 39);
+    if ((group == 1 && (action == 0 || action == 227)) || on_foot)
+        return CTX_PROWLER_SHEATHED;
+    // This includes ledge jumps, where the native Prowler chord has no draw action.
+    return CTX_PROWLER_RECOVERY;
+}
+
 enum Type5Context type5_weapon_context(unsigned weapon, bool drawn, bool bow_ready,
                                        unsigned group, unsigned action)
 {
@@ -26,6 +43,8 @@ enum Type5Context type5_weapon_context(unsigned weapon, bool drawn, bool bow_rea
         if (!bow_ready) return CTX_NATIVE;
         context = drawn ? CTX_BOW_DRAWN : CTX_BOW_SHEATHED;
         break;
+    case TYPE5_PROWLER:
+        return prowler_context(drawn, group, action);
     default:
         return CTX_NATIVE;
     }
@@ -56,6 +75,7 @@ uint32_t type5_map(Type5State *state, enum Type5Context context, uint32_t native
         state->blocked = 0;
         state->sheathe_requested = false;
         state->draw_after_drink = false;
+        state->prowler_draw_after_brake = false;
         return native;
     }
 
@@ -66,6 +86,11 @@ uint32_t type5_map(Type5State *state, enum Type5Context context, uint32_t native
     const uint32_t held = native & ~state->blocked;
     const uint32_t pressed = held & ~previous;
     uint32_t mapped = held & ~(BTN_ZL | BTN_ZR);
+
+    const uint32_t prowler_draw_conflicts = BTN_L | BTN_Y | BTN_B;
+    const bool prowler_brake_draw = state->prowler_draw_after_brake;
+    state->prowler_draw_after_brake = context == CTX_PROWLER_BRAKE && !(held & prowler_draw_conflicts) &&
+                                     (prowler_brake_draw || (pressed & BTN_ZR));
 
     if (context == CTX_DRINK) {
         state->sheathe_requested = false;
@@ -82,8 +107,9 @@ uint32_t type5_map(Type5State *state, enum Type5Context context, uint32_t native
         return native;
     }
 
+    const bool prowler_drawn = context == CTX_PROWLER_DRAWN || context == CTX_PROWLER_CHARGE;
     const bool drawn = context == CTX_MELEE_DRAWN || context == CTX_BOWGUN_DRAWN ||
-                       context == CTX_BOW_DRAWN;
+                       context == CTX_BOW_DRAWN || prowler_drawn;
     const uint32_t sheathe_conflicts = BTN_L | BTN_Y | BTN_ZR;
     if (!drawn || !(held & BTN_R) || (held & sheathe_conflicts)) {
         state->sheathe_requested = false;
@@ -102,10 +128,18 @@ uint32_t type5_map(Type5State *state, enum Type5Context context, uint32_t native
         if ((held & BTN_ZR) && !(held & BTN_L)) mapped |= BTN_A;
         return mapped;
     }
+    if (context == CTX_PROWLER_CART) {
+        mapped &= ~BTN_R;
+        if (held & BTN_ZL) mapped |= BTN_R;
+        return mapped;
+    }
 
     if (!drawn) {
-        if (((pressed & BTN_ZR) || (buffered_draw && accepts_sheathe)) &&
-            !(held & (BTN_L | BTN_Y))) {
+        if (context == CTX_PROWLER_RECOVERY || context == CTX_PROWLER_BRAKE) return mapped;
+        const bool prowler = context == CTX_PROWLER_SHEATHED;
+        const uint32_t draw_conflicts = prowler ? prowler_draw_conflicts : (BTN_L | BTN_Y);
+        if (((pressed & BTN_ZR) || (buffered_draw && accepts_sheathe) ||
+             (prowler && prowler_brake_draw)) && !(held & draw_conflicts)) {
             mapped |= BTN_R | BTN_X | BTN_A;
             // A buffered, aerial, or bow draw consumes the press that requested it.
             if (buffered_draw || context == CTX_BOW_SHEATHED || context == CTX_AIR_SHEATHED)
@@ -123,7 +157,16 @@ uint32_t type5_map(Type5State *state, enum Type5Context context, uint32_t native
         return mapped;
     }
 
-    if (context == CTX_MELEE_DRAWN) {
+    if (prowler_drawn) {
+        if (!(held & BTN_L)) {
+            // ZL must never turn an ordinary Y press into the support combo.
+            if (context == CTX_PROWLER_CHARGE) {
+                if ((held & BTN_ZL) && !(held & BTN_Y)) mapped |= BTN_R;
+            } else if (held & BTN_ZR) {
+                mapped |= BTN_R;
+            }
+        }
+    } else if (context == CTX_MELEE_DRAWN) {
         if (held & BTN_ZR) mapped |= BTN_R;
     } else if (context == CTX_BOWGUN_DRAWN) {
         if (held & BTN_ZL) mapped |= BTN_R;

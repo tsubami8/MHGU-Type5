@@ -34,7 +34,7 @@ enum {
     MENU_PRESSED = 0x6bfc, MENU_CONFIRM = 0x2000,
     PLAYER_SLOTS = 0x1c, LOCAL_SLOT = 0x30, AREA_TYPE = 0x4c,
     EQUIPMENT = 0x13c4, WEAPON = 0x14c, DRAWN = 0x114c, HP = 0x13d6, ACTION_GROUP = 0x2506,
-    ACTION_NUMBER = 0x250a, MOVE_TABLE = 0x24ac,
+    ACTION_NUMBER = 0x250a, MOVE_TABLE = 0x24ac, PROWLER_WEAPON_FLAGS = 0x2749,
 
 };
 
@@ -740,7 +740,9 @@ static uint32_t translate_gameplay_pad(uintptr_t view, uint32_t native)
     const unsigned weapon = hunter_weapon(player);
     const unsigned group = player ? half(player + ACTION_GROUP) : 0;
     const unsigned act = player ? half(player + ACTION_NUMBER) : 0;
-    const bool drawn = player && byte(player + DRAWN);
+    // Prowlers keep their weapon-out state in a separate flag from hunters.
+    const bool drawn = player && (weapon == TYPE5_PROWLER
+        ? (byte(player + PROWLER_WEAPON_FLAGS) & 1u) != 0 : byte(player + DRAWN) != 0);
     static unsigned observed_preset, observed_weapon = 0xff;
     static unsigned observed_group, observed_action;
     if (preset != observed_preset || weapon != observed_weapon ||
@@ -756,12 +758,19 @@ static uint32_t translate_gameplay_pad(uintptr_t view, uint32_t native)
 
     enum Type5Context context = CTX_NATIVE;
     if (selected && hunt_age <= 2 && !byte(options + OPT_STICK_SWAP)) {
-        context = type5_weapon_context(weapon, drawn, bow_options_ready, group, act);
+        // Carry the driving context through the tank's weapon actions until dismount.
+        const bool prowler_cart = weapon == TYPE5_PROWLER &&
+            ((group == 1 && act == 246) ||
+             (group == 0x10 && inputs.previous_context == CTX_PROWLER_CART));
+        context = prowler_cart ? CTX_PROWLER_CART :
+            type5_weapon_context(weapon, drawn, bow_options_ready, group, act);
     }
 
-    // Native Y can also sheathe the bow from these two drawn weapon states.
+    // Native Y also sheaths in two bow states and in the Prowler's four-legged run.
     const bool bow_sheathe = context == CTX_BOW_DRAWN && group == 0x10 && (act == 2 || act == 12);
-    const bool accepts_sheathe = (group == 1 && act == 0) || (group == 2 && act <= 1) || bow_sheathe;
+    const bool prowler_sheathe = context == CTX_PROWLER_DRAWN && group == 2 && act == 33;
+    const bool accepts_sheathe = (group == 1 && act == 0) || (group == 2 && act <= 1) ||
+                                 bow_sheathe || prowler_sheathe;
     const uint32_t field_buttons = filter_shortcut_wheel(native, target_camera_ready && selected && player);
     const uint32_t mapped = type5_map(&inputs, context, field_buttons, accepts_sheathe);
     static uint32_t last_in, last_out;
@@ -796,7 +805,7 @@ EXPORT void forge_onImGuiRender(void)
         igTextUnformatted("初始化未完成。请查看启动日志中的 [type5]。", 0);
         return;
     }
-    igTextUnformatted("适用于全部 14 种猎人武器。", 0);
+    igTextUnformatted("适用于全部 14 种猎人武器及猎猫。", 0);
     igTextUnformatted(native_menu_ready ? "也可从原生选项的「操作类型」选择类型 5。" :
                       "使用操作类型 1、弓操作类型 1 和标准摇杆设置。", 0);
     igTextUnformatted("使用标准摇杆设置。启用时锁定肩键交换。", 0);
@@ -812,8 +821,8 @@ EXPORT void forge_onLoad(struct PluginInfo *info)
 {
     const char name[] = "Type 5 Controls (MHGU 1.4.0)";
     info->major = 1;
-    info->minor = 2;
-    info->patch = 0;
+    info->minor = 3;
+    info->patch = 1;
     for (unsigned i = 0; i < sizeof(name); ++i) info->name[i] = name[i];
 }
 
