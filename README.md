@@ -1,9 +1,9 @@
-# MHGU 操作类型 5 v1.3.1
+# MHGU 操作类型 5 v1.3.2
 适用版本为 **MHGU 1.4.0 + MHGU Recomp**。验证使用 Recomp 0.18.1 和 Build ID `FB08F1D20FD1204FE7070672777F869B`。压缩包包含 Forge 插件和构建源代码。
 
 ## 下载
 
-从 [Releases](https://github.com/tsubami8/MHGU-Type5/releases) 下载 `MHGU-Type5-v1.3.1.zip`，解压后把 `MHGU Type 5 Prototype` 文件夹放进 Recomp 的 `mods` 目录。源码在本仓库 `source/`。
+从 [Releases](https://github.com/tsubami8/MHGU-Type5/releases) 下载 `MHGU-Type5-v1.3.2.zip`，解压后把 `MHGU Type 5 Prototype` 文件夹放进 Recomp 的 `mods` 目录。源码在本仓库 `source/`。
 
 ## 安装与启用
 
