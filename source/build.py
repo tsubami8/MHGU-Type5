@@ -71,7 +71,7 @@ def main():
     with TemporaryDirectory(prefix="mhgu-type5-") as name:
         build = Path(name)
         objects = []
-        for source in ("plugin.c", "controls.c", "bow_options.S", "target_camera.S"):
+        for source in ("plugin.c", "controls.c", "bow_options.S", "bow_reticle.c", "bow_reticle.S", "target_camera.S"):
             obj = build / (source + ".o")
             run([
                 *compiler, "--no-default-config", "-marm", "-mfpu=vfpv3", "-mfloat-abi=softfp", "-fPIC",

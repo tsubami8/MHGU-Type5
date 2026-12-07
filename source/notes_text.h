@@ -45,6 +45,7 @@ static const char *const type5_notes_chinese[TYPE5_NOTES_PAGES] = {
     "･收刀时按" NOTES_ZR "，拔刀使出近战攻击。松开后可再次按下拉弦。\r\n"
     "･持弓时按住" NOTES_ZR "拉弦蓄力，松开发射。\r\n"
     "･按住" NOTES_ZL "进入瞄准，松开退出。\r\n"
+    "･预计在会心距离内命中显示双环，瞄到怪物时显示单环，空瞄时显示三道刻线。\r\n"
     "･按住" NOTES_L "，用" NOTES_X "/" NOTES_B "切换弓瓶，同时按" NOTES_X "+" NOTES_A "装瓶。\r\n"
     "･持弓按" NOTES_R "收刀。英勇风格执行最短英勇纳刀，按住并推动摇杆可接冲刺。",
 
@@ -97,6 +98,7 @@ static const char *const type5_notes_english[TYPE5_NOTES_PAGES] = {
     "Press " NOTES_ZR " while sheathed for a melee draw attack. Release before charging.\r\n"
     "With the bow out, hold " NOTES_ZR " to draw and charge. Release it to fire.\r\n"
     "Hold " NOTES_ZL " to aim and release it to stop aiming.\r\n"
+    "Double ring for predicted critical distance, single ring for other targets, three marks for empty aim.\r\n"
     "Hold " NOTES_L " and use " NOTES_X "/" NOTES_B " to select a coating. Press " NOTES_X "+" NOTES_A " to apply it.\r\n"
     "Press " NOTES_R " to sheathe. In Valor it uses the shortest Valor sheathe.\r\n"
     "Keep holding " NOTES_R " and move to sprint.",

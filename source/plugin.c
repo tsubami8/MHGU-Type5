@@ -16,10 +16,13 @@ struct ForgeHook {
 extern uint32_t forge_mem_getMainTextAddr(void);
 extern struct ForgeHook forge_hook_create(void *target, void *detour, void **original);
 extern void forge_log(int level, const char *message, ...);
-extern bool igCollapsingHeader_TreeNodeFlags(const char *label, int flags);
+extern bool igTreeNode_Str(const char *label);
+extern void igTreePop(void);
 extern void igTextUnformatted(const char *text, const char *end);
 extern bool igCheckbox(const char *label, bool *value);
 extern void wheel_cancel_gesture(void) __attribute__((weak, visibility("default")));
+extern bool type5_bow_reticle_init(uintptr_t main_text);
+extern void type5_bow_reticle_draw(uintptr_t hunter);
 
 // Relative to ExeFS main, build FB08F1D20FD1204FE7070672777F869B.
 enum {
@@ -713,6 +716,50 @@ static uintptr_t local_hunter(void)
     return hunter && half(hunter + HP) ? hunter : 0;
 }
 
+typedef unsigned (*DrawTexture)(uintptr_t, uintptr_t, uintptr_t);
+static DrawTexture original_draw_texture;
+
+static unsigned draw_support_prompt(uintptr_t node, uintptr_t renderer, uintptr_t state)
+{
+    // The Prowler support bar has a separate texture node for the shoulder button.
+    enum { OBJECT_ID = 0x50, OBJECT_DATA = 0x7c, OBJECT_NAME = 0x10, TEXTURE_RECT = 0x10c };
+    const float r_rect[] = {166.0f, 244.0f, 198.0f, 276.0f};
+    const float zr_rect[] = {229.0f, 245.0f, 261.0f, 277.0f};
+    if (word(node + OBJECT_ID) == 0x43 && type5_selected() &&
+        !byte(word(text + OPTIONS) + OPT_STICK_SWAP)) {
+        const uintptr_t object = word(node + OBJECT_DATA);
+        const char *name = object ? (const char *)word(object + OBJECT_NAME) : 0;
+        const char target[] = "Txt_R_button";
+        unsigned i = 0;
+        if (name) while (target[i] && name[i] == target[i]) ++i;
+        if (name && !target[i] && !name[i]) {
+            const uintptr_t player = local_hunter();
+            const volatile float *rect = (const volatile float *)(node + TEXTURE_RECT);
+            if (hunter_weapon(player) == TYPE5_PROWLER && (byte(player + PROWLER_WEAPON_FLAGS) & 1u) &&
+                rect[0] == r_rect[0] && rect[1] == r_rect[1] && rect[2] == r_rect[2] && rect[3] == r_rect[3]) {
+                typedef void (*SetRect)(uintptr_t, const float *);
+                const SetRect set_rect = (SetRect)(text + 0xa4fb58);
+                // Rebuild the native draw data with ZR and restore the node's animation value.
+                set_rect(node, zr_rect);
+                const unsigned result = original_draw_texture(node, renderer, state);
+                set_rect(node, r_rect);
+                return result;
+            }
+        }
+    }
+    return original_draw_texture(node, renderer, state);
+}
+
+static bool install_support_prompt(void)
+{
+    const uintptr_t target = text + 0xa4feb4;
+    if (!chainable_entry(target, 0xe92d4ff0u, 0xe24dd014u, 0xe1a07000u, 0xe1a09002u) ||
+        word(text + 0xa4fb58) != 0xe92d4010u || word(text + 0xa4fb5c) != 0xe1a04000u)
+        return false;
+    forge_hook_create((void *)target, draw_support_prompt, (void **)&original_draw_texture);
+    return original_draw_texture != 0;
+}
+
 static void observe_hunt_update(uintptr_t manager)
 {
     ++hunt_updates;
@@ -800,29 +847,39 @@ EXPORT void forge_onUpdate(float delta)
 
 EXPORT void forge_onImGuiRender(void)
 {
-    if (!igCollapsingHeader_TreeNodeFlags("类型 5 操作###type5_prototype", 0)) return;
+    if (!igTreeNode_Str("类型 5 操作###type5_prototype")) return;
     if (!original_pad_translate || !shoulder_lock_ready) {
         igTextUnformatted("初始化未完成。请查看启动日志中的 [type5]。", 0);
-        return;
+    } else {
+        igTextUnformatted("适用于全部 14 种猎人武器及猎猫。", 0);
+        igTextUnformatted(native_menu_ready ? "也可从原生选项的「操作类型」选择类型 5。" :
+                          "使用操作类型 1、弓操作类型 1 和标准摇杆设置。", 0);
+        igTextUnformatted("使用标准摇杆设置。启用时锁定肩键交换。", 0);
+        if (target_camera_ready) igTextUnformatted("L3 缩放地图，R3 选择大型怪物，L 操作目标视角。", 0);
+        bool enabled = saved_type5();
+        if (igCheckbox("启用类型 5###type5_enable", &enabled)) {
+            set_saved_type5(enabled);
+            refresh_effective_options(type5_selected());
+        }
     }
-    igTextUnformatted("适用于全部 14 种猎人武器及猎猫。", 0);
-    igTextUnformatted(native_menu_ready ? "也可从原生选项的「操作类型」选择类型 5。" :
-                      "使用操作类型 1、弓操作类型 1 和标准摇杆设置。", 0);
-    igTextUnformatted("使用标准摇杆设置。启用时锁定肩键交换。", 0);
-    if (target_camera_ready) igTextUnformatted("L3 缩放地图，R3 选择大型怪物，L 操作目标视角。", 0);
-    bool enabled = saved_type5();
-    if (igCheckbox("启用类型 5###type5_enable", &enabled)) {
-        set_saved_type5(enabled);
-        refresh_effective_options(type5_selected());
-    }
+    igTreePop();
+}
+
+EXPORT void forge_onImGuiFreeRender(void)
+{
+    const uintptr_t hunter = bow_options_ready && type5_selected() && hunt_age <= 2
+        ? local_hunter() : 0;
+    const bool active = hunter_weapon(hunter) == 10 && byte(hunter + DRAWN) &&
+                        !byte(word(text + OPTIONS) + OPT_STICK_SWAP);
+    type5_bow_reticle_draw(active ? hunter : 0);
 }
 
 EXPORT void forge_onLoad(struct PluginInfo *info)
 {
     const char name[] = "Type 5 Controls (MHGU 1.4.0)";
     info->major = 1;
-    info->minor = 3;
-    info->patch = 1;
+    info->minor = 4;
+    info->patch = 0;
     for (unsigned i = 0; i < sizeof(name); ++i) info->name[i] = name[i];
 }
 
@@ -876,5 +933,11 @@ EXPORT void forge_onInit(void)
               native_menu_ready ? "ready" : "unavailable");
     forge_log(target_camera_ready ? 1 : 2, "[type5] native R3 target camera and HUD %s",
               target_camera_ready ? "ready" : "unavailable");
+    const bool support_prompt_ready = install_support_prompt();
+    forge_log(support_prompt_ready ? 1 : 2, "[type5] Prowler support button prompt %s",
+              support_prompt_ready ? "ready" : "unavailable");
+    const bool bow_reticle_ready = bow_options_ready && type5_bow_reticle_init(text);
+    forge_log(bow_reticle_ready ? 1 : 2, "[type5] Bow reticle %s",
+              bow_reticle_ready ? "ready" : "unavailable");
     forge_log(1, "[type5] GU 1.4.0 hooks ready");
 }
