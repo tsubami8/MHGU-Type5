@@ -7,6 +7,9 @@ static enum Type5Context prowler_context(bool drawn, unsigned group, unsigned ac
         if (group == 0x10 && (action == 3 || action == 53)) return CTX_PROWLER_CHARGE;
         return CTX_PROWLER_DRAWN;
     }
+    // Fixed ballista actions (vtable+0x6c4 at 0x11e2300): mount/aim 145-146, fire 147, re-aim 268.
+    if (group == 1 && (action == 145 || action == 146 || action == 147 || action == 268))
+        return CTX_BALLISTA;
     // Braking after a sprint does not accept the native draw chord until walking resumes.
     if (group == 2 && action == 38) return CTX_PROWLER_BRAKE;
     // Action 227 is the idle animation. Let the native command table handle the chord.
@@ -49,6 +52,8 @@ enum Type5Context type5_weapon_context(unsigned weapon, bool drawn, bool bow_rea
         return CTX_NATIVE;
     }
 
+    // Fixed ballista actions (vtable+0x6c4 at 0x2a9ec0): mount/aim 145-146, fire 147.
+    if (!drawn && group == 1 && action >= 145 && action <= 147) return CTX_BALLISTA;
     if (!drawn && group == 1 && action >= 85 && action <= 87) return CTX_DRINK;
     // The native group contains actual ledge jumps (action 0) and falls (action 1).
     // The game's weapon command tables choose whether the original chord has a move.
@@ -123,9 +128,12 @@ uint32_t type5_map(Type5State *state, enum Type5Context context, uint32_t native
         return mapped;
     }
     if (context == CTX_BALLISTA) {
-        mapped &= ~(BTN_R | BTN_A);
+        mapped &= ~BTN_R;
         if (held & BTN_ZL) mapped |= BTN_R;
-        if ((held & BTN_ZR) && !(held & BTN_L)) mapped |= BTN_A;
+        if (!(held & BTN_L)) {
+            mapped &= ~BTN_A;
+            if (held & BTN_ZR) mapped |= BTN_A;
+        }
         return mapped;
     }
     if (context == CTX_PROWLER_CART) {
@@ -170,10 +178,18 @@ uint32_t type5_map(Type5State *state, enum Type5Context context, uint32_t native
         if (held & BTN_ZR) mapped |= BTN_R;
     } else if (context == CTX_BOWGUN_DRAWN) {
         if (held & BTN_ZL) mapped |= BTN_R;
-        // Keep the original X+A stance commands and the item bar's A input.
-        if (!(held & (BTN_L | BTN_X))) {
+        // Keep L+A for the ammo bar and physical X+A for crouch/siege stance.
+        if (!(held & BTN_L) && (held & (BTN_X | BTN_A)) != (BTN_X | BTN_A)) {
             mapped &= ~BTN_A;
-            if (held & BTN_ZR) mapped |= BTN_A;
+            if (held & BTN_ZR) {
+                if (!(held & BTN_X)) {
+                    mapped |= BTN_A;
+                } else if (!(pressed & BTN_X)) {
+                    // A lingering X after X+A or reload must not swallow ZR,
+                    // and X+ZR must never synthesize X+A.
+                    mapped = (mapped & ~BTN_X) | BTN_A;
+                }
+            }
         }
     } else {
         if (held & BTN_ZL) mapped |= BTN_R;

@@ -35,7 +35,7 @@ static const char *const type5_notes_chinese[TYPE5_NOTES_PAGES] = {
     "･持武按" NOTES_R "触发短按" NOTES_Y "的收刀，动作可派生时才会执行。\r\n"
     "･英勇风格使用最短英勇纳刀。主动按住" NOTES_Y "可使用原生英勇纳刀。\r\n"
     NOTES_HEADING("轻弩和重弩")
-    "･拔刀时，短按" NOTES_ZL "切换开镜，长按进行快速瞄准。按" NOTES_ZR "射击。\r\n"
+    "･拔刀时，短按" NOTES_ZL "切换开镜，长按进行快速瞄准（显示距离感应准星）。按" NOTES_ZR "射击。\r\n"
     "･按住" NOTES_L "打开弹药列表，用游戏原生按键选择弹药。\r\n"
     "･勇气重弩奔跑中按住" NOTES_R "，回到可纳刀的状态后再收刀并冲刺。\r\n"
     "･蹲射继续使用原生架势指令，按" NOTES_ZR "开火。",
@@ -53,7 +53,7 @@ static const char *const type5_notes_chinese[TYPE5_NOTES_PAGES] = {
     NOTES_HEADING("适用范围与锁定选项")
     "･改键适用于全部14种猎人武器和猎猫。\r\n"
     "･使用武器改键时，将「R摇杆的动作」设为类型1。\r\n"
-    "･骑乘与固定弩台使用游戏原生操作。\r\n"
+    "･骑乘使用游戏原生操作；固定弩台用" NOTES_ZL "开镜、" NOTES_ZR "射击。\r\n"
     "･为避免冲突，以下选项在类型5下置灰并锁定。\r\n"
     "  L/R键的动作、L摇杆的动作、弩炮瞄准类型、弓操作类型、弓瞄准取消。\r\n"
     "･切回类型1～4后，恢复原先保存的设置。",
@@ -88,7 +88,7 @@ static const char *const type5_notes_english[TYPE5_NOTES_PAGES] = {
     "Press " NOTES_R " to sheathe when the current action allows it.\r\n"
     "Valor uses the shortest sheathe. Hold " NOTES_Y " for the native Valor sheathe.\r\n"
     NOTES_HEADING("Light and Heavy Bowgun")
-    "Tap " NOTES_ZL " to toggle the scope, hold it to aim quickly, and press " NOTES_ZR " to fire.\r\n"
+    "Tap " NOTES_ZL " to toggle the scope, hold it for quick aim with distance reticle, and press " NOTES_ZR " to fire.\r\n"
     "Hold " NOTES_L " to open the ammo list, then use the native ammo selector.\r\n"
     "During the Valor heavy bowgun run, hold " NOTES_R " to sheathe when the action allows.\r\n"
     "Use the native stance controls for siege mode and " NOTES_ZR " to fire.",
@@ -107,7 +107,7 @@ static const char *const type5_notes_english[TYPE5_NOTES_PAGES] = {
     NOTES_HEADING("Supported Weapons and Locked Settings")
     "Control changes cover all 14 hunter weapon types and Prowlers.\r\n"
     "Set the right-stick action to Type 1 to use the weapon changes.\r\n"
-    "Mounting and fixed ballistae use the game's original controls.\r\n"
+    "Mounting uses the original controls; ballistae use " NOTES_ZL " to aim and " NOTES_ZR " to fire.\r\n"
     "Type 5 locks shoulder swapping, left-stick action, bowgun aiming,\r\n"
     "bow controls, and bow aim cancel. Types 1–4 restore the saved values.",
 

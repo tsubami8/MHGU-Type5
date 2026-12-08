@@ -47,10 +47,20 @@ int type5_test(void)
     CHECK(MAP(CTX_BOWGUN_DRAWN, BTN_ZL | BTN_ZR, true) == (BTN_R | BTN_A));
     CHECK(MAP(CTX_BOWGUN_DRAWN, BTN_ZL | BTN_R3, true) == (BTN_R | BTN_R3));
     CHECK(MAP(CTX_BOWGUN_DRAWN, BTN_A, true) == 0);
+    CHECK(MAP(CTX_BOWGUN_DRAWN, BTN_L | BTN_A, true) == (BTN_L | BTN_A));
     CHECK(MAP(CTX_BOWGUN_DRAWN, BTN_X | BTN_A, true) == (BTN_X | BTN_A));
-    CHECK(MAP(CTX_BOWGUN_DRAWN, BTN_X | BTN_ZR, true) == BTN_X);
+    // Lingering X after X+A must let ZR fire without synthesizing X+A.
+    CHECK(MAP(CTX_BOWGUN_DRAWN, BTN_X | BTN_ZR, true) == BTN_A);
+    CHECK(MAP(CTX_BOWGUN_DRAWN, BTN_ZL | BTN_X | BTN_ZR, true) == (BTN_R | BTN_A));
     CHECK(MAP(CTX_BOWGUN_DRAWN, BTN_L | BTN_B | BTN_ZR, true) == (BTN_L | BTN_B));
     CHECK(MAP(CTX_BOWGUN_DRAWN, BTN_ZL | BTN_R, true) == BTN_Y);
+    // Fresh X+ZR must never synthesize X+A; staggered ZR -> X -> X+A can exit siege.
+    state = (Type5State){0};
+    CHECK(MAP(CTX_BOWGUN_DRAWN, BTN_X | BTN_ZR, true) == BTN_X);
+    CHECK(MAP(CTX_BOWGUN_DRAWN, 0, true) == 0);
+    CHECK(MAP(CTX_BOWGUN_DRAWN, BTN_ZR, true) == BTN_A);
+    CHECK(MAP(CTX_BOWGUN_DRAWN, BTN_X | BTN_ZR, true) == BTN_X);
+    CHECK(MAP(CTX_BOWGUN_DRAWN, BTN_X | BTN_A | BTN_ZR, true) == (BTN_X | BTN_A));
 
     state = (Type5State){0};
     CHECK(MAP(CTX_BOW_DRAWN, BTN_ZL, true) == BTN_R);
@@ -85,7 +95,11 @@ int type5_test(void)
     CHECK(MAP(CTX_MELEE_DRAWN, BTN_ZR, true) == 0);
     CHECK(MAP(CTX_MELEE_DRAWN, 0, true) == 0);
     CHECK(MAP(CTX_MELEE_DRAWN, BTN_ZR, true) == BTN_R);
+    CHECK(MAP(CTX_BALLISTA, BTN_ZL, false) == BTN_R);
+    CHECK(MAP(CTX_BALLISTA, BTN_ZR, false) == BTN_A);
     CHECK(MAP(CTX_BALLISTA, BTN_ZL | BTN_ZR, false) == (BTN_R | BTN_A));
+    CHECK(MAP(CTX_BALLISTA, BTN_R | BTN_A, false) == 0);
+    CHECK(MAP(CTX_BALLISTA, BTN_L | BTN_A, false) == (BTN_L | BTN_A));
     CHECK(MAP(CTX_BALLISTA, BTN_L | BTN_B | BTN_ZR, false) == (BTN_L | BTN_B));
     CHECK(MAP(CTX_BALLISTA, BTN_B, false) == BTN_B);
 
@@ -116,6 +130,11 @@ int type5_test(void)
         CHECK(ledge == CTX_AIR_SHEATHED);
         CHECK(type5_weapon_context(weapon, false, true, 4, 1) == ledge);
         CHECK(type5_weapon_context(weapon, true, true, 4, 0) == CTX_FIELD_RECOVERY);
+        CHECK(type5_weapon_context(weapon, false, true, 1, 145) == CTX_BALLISTA);
+        CHECK(type5_weapon_context(weapon, false, true, 1, 146) == CTX_BALLISTA);
+        CHECK(type5_weapon_context(weapon, false, true, 1, 147) == CTX_BALLISTA);
+        CHECK(type5_weapon_context(weapon, false, true, 1, 144) != CTX_BALLISTA);
+        CHECK(type5_weapon_context(weapon, false, true, 1, 148) != CTX_BALLISTA);
         state = (Type5State){0};
         CHECK(MAP(ground, BTN_R, false) == BTN_R);
         CHECK(MAP(ledge, BTN_R | BTN_ZR, false) == (BTN_R | BTN_X | BTN_A));
@@ -125,6 +144,11 @@ int type5_test(void)
     CHECK(type5_weapon_context(5, false, true, 4, 0) == CTX_NATIVE);
 
     CHECK(type5_weapon_context(TYPE5_PROWLER, false, false, 1, 0) == CTX_PROWLER_SHEATHED);
+    CHECK(type5_weapon_context(TYPE5_PROWLER, false, false, 1, 145) == CTX_BALLISTA);
+    CHECK(type5_weapon_context(TYPE5_PROWLER, false, false, 1, 146) == CTX_BALLISTA);
+    CHECK(type5_weapon_context(TYPE5_PROWLER, false, false, 1, 147) == CTX_BALLISTA);
+    CHECK(type5_weapon_context(TYPE5_PROWLER, false, false, 1, 268) == CTX_BALLISTA);
+    CHECK(type5_weapon_context(TYPE5_PROWLER, false, false, 1, 250) == CTX_PROWLER_RECOVERY);
     CHECK(type5_weapon_context(TYPE5_PROWLER, false, false, 1, 227) == CTX_PROWLER_SHEATHED);
     CHECK(type5_weapon_context(TYPE5_PROWLER, false, false, 2, 2) == CTX_PROWLER_SHEATHED);
     CHECK(type5_weapon_context(TYPE5_PROWLER, false, false, 2, 33) == CTX_PROWLER_SHEATHED);

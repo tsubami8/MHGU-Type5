@@ -22,7 +22,7 @@ extern void igTextUnformatted(const char *text, const char *end);
 extern bool igCheckbox(const char *label, bool *value);
 extern void wheel_cancel_gesture(void) __attribute__((weak, visibility("default")));
 extern bool type5_bow_reticle_init(uintptr_t main_text);
-extern void type5_bow_reticle_draw(uintptr_t hunter);
+extern void type5_bow_reticle_draw(uintptr_t hunter, bool bow_enabled);
 
 // Relative to ExeFS main, build FB08F1D20FD1204FE7070672777F869B.
 enum {
@@ -238,6 +238,9 @@ SHOULDER_ROLE_LIST(DEFINE_SHOULDER_ROLE)
 
 static void *original_set_shoulder;
 static void *original_left_prompt, *original_right_prompt;
+static void (*original_pad_update)(uintptr_t);
+static unsigned (*original_bowgun_type)(void);
+static void (*original_camera_update)(uintptr_t);
 
 static void set_shoulder(unsigned value)
 {
@@ -254,8 +257,57 @@ static unsigned right_prompt(unsigned prompt)
     return type5_selected() ? prompt : ((unsigned (*)(unsigned))original_right_prompt)(prompt);
 }
 
+static void update_pad_manager(uintptr_t pad)
+{
+    const uintptr_t options = word(text + OPTIONS);
+    if (type5_selected() && options) {
+        const unsigned shoulders = byte(options + OPT_SHOULDER_SWAP);
+        // Recomp's PAD_VIEW_UPDATE host hook reads OPT_SHOULDER_SWAP directly.
+        set_byte(options + OPT_SHOULDER_SWAP, 0);
+        original_pad_update(pad);
+        set_byte(options + OPT_SHOULDER_SWAP, shoulders);
+        return;
+    }
+    original_pad_update(pad);
+}
+
+static unsigned read_bowgun_type(void)
+{
+    return type5_selected() ? 0 : original_bowgun_type();
+}
+
+static void update_camera_bowgun(uintptr_t camera)
+{
+    const uintptr_t options = word(text + OPTIONS);
+    if (type5_selected() && options) {
+        const unsigned bowgun = byte(options + OPT_BOWGUN_TYPE);
+        set_byte(options + OPT_BOWGUN_TYPE, 0);
+        original_camera_update(camera);
+        set_byte(options + OPT_BOWGUN_TYPE, bowgun);
+        return;
+    }
+    original_camera_update(camera);
+}
+
+static bool install_bowgun_options(void)
+{
+    const uintptr_t getter = text + 0x2a1bc0;
+    const uintptr_t camera = text + 0x220f8;
+    if (!chainable_entry(getter, 0xe59f0014u, 0xe79f0000u, 0xe5900000u, 0xe5d00067u) ||
+        !chainable_entry(camera, 0xe92d4830u, 0xe1a04000u, 0xe59f014cu, 0xe3a05000u)) {
+        forge_log(2, "[type5] unrecognized Bowgun option entry");
+        return false;
+    }
+    forge_hook_create((void *)getter, read_bowgun_type, (void **)&original_bowgun_type);
+    if (!original_bowgun_type) return false;
+    forge_hook_create((void *)camera, update_camera_bowgun, (void **)&original_camera_update);
+    return original_camera_update != 0;
+}
+
 static bool install_shoulder_lock(void)
 {
+    const uintptr_t pad_update = text + 0x3ddf1c;
+    if (!chainable_entry(pad_update, 0xe92d4070u, 0xe1a04000u, 0xeb1f33aeu, 0xe59f0120u)) return false;
 #define ROLE_HOOK(name, address, instruction, standard) {address, instruction, read_##name, &original_##name},
     const struct {
         uintptr_t address;
@@ -266,10 +318,12 @@ static bool install_shoulder_lock(void)
         {0x7e84a0, 0xe59f1034, set_shoulder, &original_set_shoulder},
         {0x85faf4, 0xe59f104c, left_prompt, &original_left_prompt},
         {0x85fb4c, 0xe59f104c, right_prompt, &original_right_prompt},
+        {0x5ddf1c, 0, update_pad_manager, (void **)&original_pad_update},
     };
 #undef ROLE_HOOK
     for (unsigned i = 0; i < sizeof(hooks) / sizeof(hooks[0]); ++i) {
-        if (word(text + hooks[i].address - 0x200000) != hooks[i].instruction) return false;
+        if (hooks[i].instruction && word(text + hooks[i].address - 0x200000) != hooks[i].instruction)
+            return false;
     }
     for (unsigned i = 0; i < sizeof(hooks) / sizeof(hooks[0]); ++i) {
         forge_hook_create((void *)(text + hooks[i].address - 0x200000), hooks[i].detour,
@@ -867,11 +921,11 @@ EXPORT void forge_onImGuiRender(void)
 
 EXPORT void forge_onImGuiFreeRender(void)
 {
-    const uintptr_t hunter = bow_options_ready && type5_selected() && hunt_age <= 2
+    const uintptr_t options = word(text + OPTIONS);
+    const uintptr_t hunter = type5_selected() && hunt_age <= 2 && options &&
+                             !byte(options + OPT_STICK_SWAP)
         ? local_hunter() : 0;
-    const bool active = hunter_weapon(hunter) == 10 && byte(hunter + DRAWN) &&
-                        !byte(word(text + OPTIONS) + OPT_STICK_SWAP);
-    type5_bow_reticle_draw(active ? hunter : 0);
+    type5_bow_reticle_draw(hunter, bow_options_ready);
 }
 
 EXPORT void forge_onLoad(struct PluginInfo *info)
@@ -879,7 +933,7 @@ EXPORT void forge_onLoad(struct PluginInfo *info)
     const char name[] = "Type 5 Controls (MHGU 1.4.0)";
     info->major = 1;
     info->minor = 4;
-    info->patch = 0;
+    info->patch = 2;
     for (unsigned i = 0; i < sizeof(name); ++i) info->name[i] = name[i];
 }
 
@@ -922,6 +976,7 @@ EXPORT void forge_onInit(void)
     }
     native_menu_ready = install_native_menu();
     bow_options_ready = native_menu_ready && install_bow_options();
+    const bool bowgun_options_ready = native_menu_ready && install_bowgun_options();
     target_camera_ready = native_menu_ready && install_target_camera();
     if (target_camera_ready) {
         shortcut_wheel = shortcut_wheel_state();
@@ -929,6 +984,8 @@ EXPORT void forge_onInit(void)
     }
     forge_log(bow_options_ready ? 1 : 2, "[type5] persistent Bow option reads %s",
               bow_options_ready ? "ready" : "unavailable");
+    forge_log(bowgun_options_ready ? 1 : 2, "[type5] persistent Bowgun option reads %s",
+              bowgun_options_ready ? "ready" : "unavailable");
     forge_log(native_menu_ready ? 1 : 2, "[type5] native Type 5 menu %s",
               native_menu_ready ? "ready" : "unavailable");
     forge_log(target_camera_ready ? 1 : 2, "[type5] native R3 target camera and HUD %s",
@@ -936,8 +993,8 @@ EXPORT void forge_onInit(void)
     const bool support_prompt_ready = install_support_prompt();
     forge_log(support_prompt_ready ? 1 : 2, "[type5] Prowler support button prompt %s",
               support_prompt_ready ? "ready" : "unavailable");
-    const bool bow_reticle_ready = bow_options_ready && type5_bow_reticle_init(text);
-    forge_log(bow_reticle_ready ? 1 : 2, "[type5] Bow reticle %s",
-              bow_reticle_ready ? "ready" : "unavailable");
+    const bool reticle_ready = type5_bow_reticle_init(text);
+    forge_log(reticle_ready ? 1 : 2, "[type5] Ranged reticle %s",
+              reticle_ready ? "ready" : "unavailable");
     forge_log(1, "[type5] GU 1.4.0 hooks ready");
 }
