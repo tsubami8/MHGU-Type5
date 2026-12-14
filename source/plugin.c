@@ -27,6 +27,8 @@ extern void type5_bow_reticle_draw(uintptr_t hunter, bool bow_enabled);
 // Relative to ExeFS main, build FB08F1D20FD1204FE7070672777F869B.
 enum {
     PAD_TRANSLATE = 0x3de4b0, PAD_GLOBAL_GOT = 0x183cbfc, PAD_GAMEPLAY_VIEW = 0x6b98,
+    PAD_ACTIVE_SLOT = 0x6b60, PAD_SLOT_STRIDE = 0xb50, PAD_RAW_HELD = 0x1d0,
+    PAD_RAW_PRESSED = 0x1e0,
     HUNT_ACTIVE = 0x66eeec, PLAYER_MANAGER = 0x1885b58, GAME_CONTROL = 0x188ca48,
     OPTIONS = 0x1897f78, OPT_LEFT_STICK_ACTION = 0x43fb, OPT_CONTROL_TYPE = 0x446c,
     OPT_SHOULDER_SWAP = 0x446e, OPT_STICK_SWAP = 0x446f,
@@ -118,7 +120,7 @@ static bool chainable_entry(uintptr_t address, uint32_t first, uint32_t second,
             (entry == 0xe51ff004u && next != 0 && (next & 3u) == 0));
 }
 
-static bool type5_selected(void)
+bool type5_selected(void)
 {
     const uintptr_t options = word(text + OPTIONS);
     return shoulder_lock_ready && saved_type5() && options && !byte(options + OPT_CONTROL_TYPE);
@@ -874,6 +876,16 @@ static uint32_t translate_gameplay_pad(uintptr_t view, uint32_t native)
                                  bow_sheathe || prowler_sheathe;
     const uint32_t field_buttons = filter_shortcut_wheel(native, target_camera_ready && selected && player);
     const uint32_t mapped = type5_map(&inputs, context, field_buttons, accepts_sheathe);
+    if (context == CTX_BOWGUN_DRINK && (native & BTN_X)) {
+        // Rise Drink checks the active pad's physical X before issuing its own draw.
+        const unsigned slot = word(pad + PAD_ACTIVE_SLOT);
+        if (slot < 9) {
+            volatile uint32_t *held = (volatile uint32_t *)(pad + slot * PAD_SLOT_STRIDE + PAD_RAW_HELD);
+            volatile uint32_t *pressed = (volatile uint32_t *)(pad + slot * PAD_SLOT_STRIDE + PAD_RAW_PRESSED);
+            *held &= ~BTN_X;
+            *pressed &= ~BTN_X;
+        }
+    }
     static uint32_t last_in, last_out;
     if ((mapped != native || last_in != last_out) && (last_in != native || last_out != mapped)) {
         forge_log(1, "[type5] input %08x -> %08x state=%u", native, mapped, (unsigned)context);
@@ -933,7 +945,7 @@ EXPORT void forge_onLoad(struct PluginInfo *info)
     const char name[] = "Type 5 Controls (MHGU 1.4.0)";
     info->major = 1;
     info->minor = 4;
-    info->patch = 2;
+    info->patch = 3;
     for (unsigned i = 0; i < sizeof(name); ++i) info->name[i] = name[i];
 }
 

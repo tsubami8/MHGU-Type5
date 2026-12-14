@@ -11,6 +11,7 @@ typedef struct ForgeHook {
 
 extern ForgeHook forge_hook_create(void *, void *, void **);
 extern bool forge_graphics_isMenuOpen(void);
+extern bool type5_selected(void);
 extern Viewport *igGetMainViewport(void);
 extern void *igGetForegroundDrawList_Nil(void);
 extern void ImDrawList_AddLine(void *, Vec2, Vec2, uint32_t, float);
@@ -21,7 +22,7 @@ extern void ImDrawList_AddCircleFilled(void *, Vec2, float, uint32_t, int);
 enum {
     PREPARE_HIT_SHAPES = 0x36abac, END_ENEMY_HURT_SHAPES = 0x36af1c,
     UPDATE_QUEST_CAMERA = 0x221a90,
-    AIM_RETICLE_UPDATE = 0x81e5d4, GUI_SET_VISIBLE = 0x74533c,
+    AIM_RETICLE_UPDATE = 0x81e20c, GUI_SET_VISIBLE = 0x74533c,
     BOW_GUIDE_QUERY = 0x13b7750, BOW_GUIDE_BRANCH = 0x657690, BOW_CHARGING = 0x13b93dc,
     IS_BALLISTA = 0x4a05b8, HAS_SKILL = 0x4864c4,
     GUIDE_SUPPRESSED = 0x752f00, BOW_AIM_ANGLES = 0x4a740c,
@@ -515,17 +516,21 @@ void type5_bow_reticle_draw(uintptr_t hunter, bool bow_enabled)
 static void update_aim_reticle(uintptr_t widget)
 {
     original_aim_reticle_update(widget);
-    if (!aim_reticle_enabled) return;
+    if (!ready || !type5_selected()) return;
+    const uintptr_t gui = u32(widget + 0x24);
+    if (!gui) return;
+    typedef void (*GuiSetVisible)(uintptr_t, unsigned, unsigned);
+    const GuiSetVisible set_visible = (GuiSetVisible)game(GUI_SET_VISIBLE);
     const unsigned mode = u32(widget + 0x54);
-    if (mode <= 2) {
-        const uintptr_t gui = u32(widget + 0x24);
-        if (gui) {
-            typedef void (*GuiSetVisible)(uintptr_t, unsigned, unsigned);
-            const GuiSetVisible set_visible = (GuiSetVisible)game(GUI_SET_VISIBLE);
-            set_visible(gui, 3, 0);
-            set_visible(gui, 2, 0);
-        }
+    const unsigned branch = u32(widget + 0x4c);
+    if (aim_reticle_enabled && branch == 0 && mode <= 2) {
+        set_visible(gui, 3, 0);
+        set_visible(gui, 2, 0);
     }
+    // Target Camera draws its world marker after the weapon and scope layers.
+    // Keep the target selection in the upper-right HUD and the camera snap.
+    set_visible(gui, 4, 0);
+    set_visible(gui, 7, 0);
 }
 
 static void prepare_hit_shapes(uintptr_t manager)
@@ -557,8 +562,8 @@ bool type5_bow_reticle_init(uintptr_t base)
         u32(end) != 0xe59f0234u || u32(end+4) != 0xe59d700cu ||
         u32(camera) != 0xe92d4070u || u32(camera+4) != 0xed2d8b10u ||
         u32(guide) != 0xe3500001u || u32(guide+4) != 0xe3a04000u || u32(guide+8) != 0xe3a07000u ||
-        u32(aim) != 0xe92d4830u || u32(aim+4) != 0xe28db008u ||
-        u32(aim+8) != 0xed2d8b04u || u32(aim+12) != 0xe24dd050u ||
+        u32(aim) != 0xe92d48f0u || u32(aim+4) != 0xe1a04000u ||
+        u32(aim+8) != 0xebfcd339u || u32(aim+12) != 0xe5c40077u ||
         u32(gui_vis) != 0xe5903298u || u32(gui_vis+4) != 0xe1530001u ||
         u32(ballista) != 0xe92d4800u || u32(ballista+4) != 0xe24dd008u ||
         u32(skill) != 0xe30123c4u || u32(skill+4) != 0xe7900002u ||

@@ -17,6 +17,7 @@ enum Type5Context {
     CTX_MOUNT, CTX_BALLISTA, CTX_FIELD_RECOVERY, CTX_DRINK, CTX_AIR_SHEATHED,
     CTX_PROWLER_SHEATHED, CTX_PROWLER_DRAWN, CTX_PROWLER_CHARGE,
     CTX_PROWLER_RECOVERY, CTX_PROWLER_CART, CTX_PROWLER_BRAKE,
+    CTX_BOWGUN_DRINK,
 };
 
 enum { TYPE5_PROWLER = 15 };
@@ -27,6 +28,7 @@ typedef struct {
     uint32_t blocked;
     bool sheathe_requested;
     bool draw_after_drink;
+    bool bowgun_draw_after_drink;
     bool prowler_draw_after_brake;
 } Type5State;
 

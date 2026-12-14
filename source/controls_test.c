@@ -122,6 +122,27 @@ int type5_test(void)
     CHECK(MAP(CTX_AIR_SHEATHED, BTN_ZR, false) == (BTN_R | BTN_X | BTN_A));
     CHECK(MAP(CTX_AIR_SHEATHED, BTN_ZR, false) == 0);
 
+    CHECK(type5_weapon_context(4, false, true, 1, 85) == CTX_BOWGUN_DRINK);
+    CHECK(type5_weapon_context(6, false, true, 1, 87) == CTX_BOWGUN_DRINK);
+    state = (Type5State){0};
+    CHECK(MAP(CTX_BOWGUN_DRINK, BTN_X, false) == 0);
+    CHECK(MAP(CTX_BOWGUN_DRINK, 0, false) == 0);
+    CHECK(MAP(CTX_BOWGUN_SHEATHED, 0, true) == BTN_X);
+    CHECK(MAP(CTX_BOWGUN_SHEATHED, 0, true) == 0);
+    CHECK(MAP(CTX_BOWGUN_DRINK, BTN_X, false) == 0);
+    CHECK(MAP(CTX_BOWGUN_SHEATHED, BTN_X, true) == BTN_X);
+    CHECK(MAP(CTX_BOWGUN_DRAWN, BTN_X, true) == 0);
+    CHECK(MAP(CTX_BOWGUN_DRAWN, 0, true) == 0);
+    CHECK(MAP(CTX_BOWGUN_DRAWN, BTN_X, true) == BTN_X);
+    CHECK(MAP(CTX_BOWGUN_DRINK, BTN_X | BTN_ZR, false) == 0);
+    CHECK(MAP(CTX_BOWGUN_SHEATHED, BTN_X | BTN_ZR, true) == (BTN_R | BTN_X | BTN_A));
+    CHECK(MAP(CTX_BOWGUN_DRAWN, BTN_X | BTN_ZR, true) == 0);
+    state = (Type5State){0};
+    CHECK(MAP(CTX_BOWGUN_DRINK, BTN_L | BTN_X, false) == BTN_L);
+    CHECK(MAP(CTX_BOWGUN_SHEATHED, BTN_X, true) == 0);
+    CHECK(MAP(CTX_DRINK, 0, false) == 0);
+    CHECK(MAP(CTX_DRINK, BTN_X, false) == BTN_X);
+
     const unsigned weapons[] = {0, 1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13, 14};
     for (unsigned i = 0; i < sizeof weapons / sizeof weapons[0]; ++i) {
         const unsigned weapon = weapons[i];

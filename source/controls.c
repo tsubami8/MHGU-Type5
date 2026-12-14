@@ -54,7 +54,8 @@ enum Type5Context type5_weapon_context(unsigned weapon, bool drawn, bool bow_rea
 
     // Fixed ballista actions (vtable+0x6c4 at 0x2a9ec0): mount/aim 145-146, fire 147.
     if (!drawn && group == 1 && action >= 145 && action <= 147) return CTX_BALLISTA;
-    if (!drawn && group == 1 && action >= 85 && action <= 87) return CTX_DRINK;
+    if (!drawn && group == 1 && action >= 85 && action <= 87)
+        return context == CTX_BOWGUN_SHEATHED ? CTX_BOWGUN_DRINK : CTX_DRINK;
     // The native group contains actual ledge jumps (action 0) and falls (action 1).
     // The game's weapon command tables choose whether the original chord has a move.
     if (!drawn && group == 4) return CTX_AIR_SHEATHED;
@@ -80,6 +81,7 @@ uint32_t type5_map(Type5State *state, enum Type5Context context, uint32_t native
         state->blocked = 0;
         state->sheathe_requested = false;
         state->draw_after_drink = false;
+        state->bowgun_draw_after_drink = false;
         state->prowler_draw_after_brake = false;
         return native;
     }
@@ -97,19 +99,30 @@ uint32_t type5_map(Type5State *state, enum Type5Context context, uint32_t native
     state->prowler_draw_after_brake = context == CTX_PROWLER_BRAKE && !(held & prowler_draw_conflicts) &&
                                      (prowler_brake_draw || (pressed & BTN_ZR));
 
-    if (context == CTX_DRINK) {
+    if (context == CTX_DRINK || context == CTX_BOWGUN_DRINK) {
         state->sheathe_requested = false;
         if (held & BTN_L) state->draw_after_drink = false;
         else if (pressed & BTN_ZR) state->draw_after_drink = true;
-        return native & ~BTN_ZR;
+        if (context == CTX_BOWGUN_DRINK) {
+            // Rise Drink interprets X as a cancel directly into weapon-out quick aim.
+            // Replay the normal draw only after the drink finishes.
+            state->blocked |= native & BTN_X;
+            if (held & (BTN_L | BTN_Y)) state->bowgun_draw_after_drink = false;
+            else if (pressed & BTN_X) state->bowgun_draw_after_drink = true;
+        }
+        return native & ~(BTN_ZR | (state->blocked & BTN_X));
     }
-    const bool buffered_draw = state->draw_after_drink && previous_context == CTX_DRINK;
+    const bool buffered_draw = state->draw_after_drink &&
+        (previous_context == CTX_DRINK || previous_context == CTX_BOWGUN_DRINK);
+    const bool buffered_bowgun_draw = state->bowgun_draw_after_drink &&
+        context == CTX_BOWGUN_SHEATHED && accepts_sheathe && !(held & (BTN_L | BTN_Y));
     state->draw_after_drink = false;
+    state->bowgun_draw_after_drink = false;
     if (context == CTX_FIELD_RECOVERY) {
         state->sheathe_requested = false;
         // Stay in the field input stream so a held R can carry through recovery.
         state->blocked |= held & (BTN_ZL | BTN_ZR);
-        return native;
+        return native & ~(state->blocked & BTN_X);
     }
 
     const bool prowler_drawn = context == CTX_PROWLER_DRAWN || context == CTX_PROWLER_CHARGE;
@@ -152,6 +165,8 @@ uint32_t type5_map(Type5State *state, enum Type5Context context, uint32_t native
             // A buffered, aerial, or bow draw consumes the press that requested it.
             if (buffered_draw || context == CTX_BOW_SHEATHED || context == CTX_AIR_SHEATHED)
                 state->blocked |= BTN_ZR;
+        } else if (buffered_bowgun_draw) {
+            mapped |= BTN_X;
         }
         return mapped;
     }
