@@ -775,30 +775,72 @@ static uintptr_t local_hunter(void)
 typedef unsigned (*DrawTexture)(uintptr_t, uintptr_t, uintptr_t);
 static DrawTexture original_draw_texture;
 
-static unsigned draw_support_prompt(uintptr_t node, uintptr_t renderer, uintptr_t state)
+static bool same_name(const char *name, const char *expected)
 {
-    // The Prowler support bar has a separate texture node for the shoulder button.
+    if (!name) return false;
+    while (*expected && *name == *expected) { ++name; ++expected; }
+    return *name == *expected;
+}
+
+// hud2_bullet only has the A/B/X/Y/L/R sheet. Borrow the live 512x512
+// ZR sheet from hud1_item, drawn beside it in the same HUD pass.
+static uintptr_t item_button_sheet(uintptr_t node)
+{
+    const uintptr_t owner = word(node + 0x78);
+    const uintptr_t gui = owner ? word(owner + 0x64) : 0;
+    const uintptr_t sheets = gui ? word(gui + 0xe8) : 0;
+    const unsigned count = gui ? word(gui + 0x70) : 0;
+    if (!sheets || count > 32) return 0;
+    for (unsigned i = 0; i < count; ++i) {
+        const uintptr_t sheet = sheets + i * 0x40;
+        if (word(sheet + 0xc) != 0x02000200 || !word(sheet + 0x28)) continue;
+        const char *path = (const char *)word(sheet + 0x2c);
+        const char *file = path;
+        if (path) for (; *path; ++path) if (*path == '\\' || *path == '/') file = path + 1;
+        if (same_name(file, "HD_custom_pnl2_BM_NOMIP")) return sheet;
+    }
+    return 0;
+}
+
+static unsigned draw_button_prompt(uintptr_t node, uintptr_t renderer, uintptr_t state)
+{
     enum { OBJECT_ID = 0x50, OBJECT_DATA = 0x7c, OBJECT_NAME = 0x10, TEXTURE_RECT = 0x10c };
-    const float r_rect[] = {166.0f, 244.0f, 198.0f, 276.0f};
-    const float zr_rect[] = {229.0f, 245.0f, 261.0f, 277.0f};
-    if (word(node + OBJECT_ID) == 0x43 && type5_selected() &&
+    enum { HEAVY_BOWGUN = 4 };
+    static uintptr_t buttons;
+    static unsigned last_draw;
+    const unsigned id = word(node + OBJECT_ID);
+    if ((id == 0x18 || id == 2 || id == 0x43) && type5_selected() &&
         !byte(word(text + OPTIONS) + OPT_STICK_SWAP)) {
         const uintptr_t object = word(node + OBJECT_DATA);
         const char *name = object ? (const char *)word(object + OBJECT_NAME) : 0;
-        const char target[] = "Txt_R_button";
-        unsigned i = 0;
-        if (name) while (target[i] && name[i] == target[i]) ++i;
-        if (name && !target[i] && !name[i]) {
+        if (id == 0x18 && same_name(name, "Txt_L_button")) {
+            buttons = hunter_weapon(local_hunter()) == HEAVY_BOWGUN ? item_button_sheet(node) : 0;
+            last_draw = pad_updates;
+        }
+        const bool siege = id == 2 && buttons && pad_updates - last_draw <= 1 &&
+            same_name(name, "Txt_Abutton") &&
+            word(text + 0x542aa0) == 0xe92d4bf0 && word(text + 0x542aa4) == 0xe24dd020;
+        const bool support = id == 0x43 && same_name(name, "Txt_R_button");
+        if (siege || support) {
             const uintptr_t player = local_hunter();
             const volatile float *rect = (const volatile float *)(node + TEXTURE_RECT);
-            if (hunter_weapon(player) == TYPE5_PROWLER && (byte(player + PROWLER_WEAPON_FLAGS) & 1u) &&
-                rect[0] == r_rect[0] && rect[1] == r_rect[1] && rect[2] == r_rect[2] && rect[3] == r_rect[3]) {
+            const float r_rect[] = {166, 244, 198, 276};
+            const float a_rect[] = {128, 408, 160, 440};
+            const float zr_rect[] = {229, 245, 261, 277};
+            const float *old = siege ? a_rect : r_rect;
+            const uintptr_t previous = siege ? word(renderer + 0x10) : 0;
+            if ((siege ? hunter_weapon(player) == HEAVY_BOWGUN && previous && previous == word(node + 0x104) :
+                 hunter_weapon(player) == TYPE5_PROWLER && (byte(player + PROWLER_WEAPON_FLAGS) & 1u)) &&
+                rect[0] == old[0] && rect[1] == old[1] && rect[2] == old[2] && rect[3] == old[3]) {
                 typedef void (*SetRect)(uintptr_t, const float *);
+                typedef void (*Bind)(uintptr_t, uintptr_t);
                 const SetRect set_rect = (SetRect)(text + 0xa4fb58);
-                // Rebuild the native draw data with ZR and restore the node's animation value.
+                const Bind bind = (Bind)(text + 0x542aa0);
+                if (siege) bind(renderer, buttons);
                 set_rect(node, zr_rect);
                 const unsigned result = original_draw_texture(node, renderer, state);
-                set_rect(node, r_rect);
+                set_rect(node, old);
+                if (siege) bind(renderer, previous);
                 return result;
             }
         }
@@ -806,13 +848,13 @@ static unsigned draw_support_prompt(uintptr_t node, uintptr_t renderer, uintptr_
     return original_draw_texture(node, renderer, state);
 }
 
-static bool install_support_prompt(void)
+static bool install_button_prompts(void)
 {
     const uintptr_t target = text + 0xa4feb4;
     if (!chainable_entry(target, 0xe92d4ff0u, 0xe24dd014u, 0xe1a07000u, 0xe1a09002u) ||
         word(text + 0xa4fb58) != 0xe92d4010u || word(text + 0xa4fb5c) != 0xe1a04000u)
         return false;
-    forge_hook_create((void *)target, draw_support_prompt, (void **)&original_draw_texture);
+    forge_hook_create((void *)target, draw_button_prompt, (void **)&original_draw_texture);
     return original_draw_texture != 0;
 }
 
@@ -945,7 +987,7 @@ EXPORT void forge_onLoad(struct PluginInfo *info)
     const char name[] = "Type 5 Controls (MHGU 1.4.0)";
     info->major = 1;
     info->minor = 4;
-    info->patch = 3;
+    info->patch = 4;
     for (unsigned i = 0; i < sizeof(name); ++i) info->name[i] = name[i];
 }
 
@@ -1002,8 +1044,8 @@ EXPORT void forge_onInit(void)
               native_menu_ready ? "ready" : "unavailable");
     forge_log(target_camera_ready ? 1 : 2, "[type5] native R3 target camera and HUD %s",
               target_camera_ready ? "ready" : "unavailable");
-    const bool support_prompt_ready = install_support_prompt();
-    forge_log(support_prompt_ready ? 1 : 2, "[type5] Prowler support button prompt %s",
+    const bool support_prompt_ready = install_button_prompts();
+    forge_log(support_prompt_ready ? 1 : 2, "[type5] Prowler and siege button prompts %s",
               support_prompt_ready ? "ready" : "unavailable");
     const bool reticle_ready = type5_bow_reticle_init(text);
     forge_log(reticle_ready ? 1 : 2, "[type5] Ranged reticle %s",
