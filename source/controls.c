@@ -2,6 +2,7 @@
 
 static enum Type5Context prowler_context(bool drawn, unsigned group, unsigned action)
 {
+    if (group == 0x10 && (action == 80 || action == 81)) return CTX_PROWLER_CANNON;
     if (drawn) {
         // Both boomerang charge actions use the native boomerang aim camera.
         if (group == 0x10 && (action == 3 || action == 53)) return CTX_PROWLER_CHARGE;
@@ -147,6 +148,11 @@ uint32_t type5_map(Type5State *state, enum Type5Context context, uint32_t native
             mapped &= ~BTN_A;
             if (held & BTN_ZR) mapped |= BTN_A;
         }
+        return mapped;
+    }
+    if (context == CTX_PROWLER_CANNON) {
+        mapped &= ~BTN_R;
+        if ((held & BTN_ZL) && !(held & BTN_L)) mapped |= BTN_R;
         return mapped;
     }
     if (context == CTX_PROWLER_CART) {

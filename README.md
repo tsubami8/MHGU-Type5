@@ -1,15 +1,20 @@
-# MHGU 操作类型 5 v1.4.3
-适用版本为 **MHGU 1.4.0 + MHGU Recomp**。验证使用 Recomp 0.18.1 和 Build ID `FB08F1D20FD1204FE7070672777F869B`。压缩包包含 Forge 插件和构建源代码。
+# MHGU 操作类型 5 v1.4.7
+适用版本为 **MHGU 1.4.0 + MHGU Recomp**。验证使用 Recomp 0.23.2 和 Build ID `FB08F1D20FD1204FE7070672777F869B`。发布包包含 Forge 插件。
 
-当前源码已包含 v1.4.5 的猫式火龙车改动和 v1.4.6 的猎猫回力标准星更新，下面的下载链接指向已发布版本。
+## v1.4.7 更新（自 v1.4.3）
+
+- 百万吨回旋镖之技新增三种准星。无目标显示白色三线，瞄准目标显示单环，预计能在最远端持续命中时显示金色双环。判断依据是怪物当前位置，单环时沿途仍可能命中。
+- 猎猫蓄力回旋镖、猫式火龙车、远距离偷窃、刺刺坚果大炮、电转虫发射和设置型炮台统一使用白色三线与金色双环。炮台架好后可按住 ZL 瞄准。
+- 猫式火龙车原 X+A 派生改为 ZR，单按 X、A 不变。
+- 修正重弩普通及勇气蹲射选弹时的 ZR 按键提示。
 
 ## 下载
 
-从 [Releases](https://github.com/tsubami8/MHGU-Type5/releases) 下载 `MHGU-Type5-v1.4.3.zip`，解压后把 `MHGU Type 5 Prototype` 文件夹放进 Recomp 的 `mods` 目录。源码在本仓库 `source/`。
+从 [Releases](https://github.com/tsubami8/MHGU-Type5/releases) 下载 `MHGU-Type5-v1.4.7.zip`，解压后把 `MHGU Type 5 Prototype` 文件夹放进 Recomp 的 `mods` 目录。源码在本仓库 `source/`。
 
 ## 安装与启用
 
-1. 退出 Recomp。用压缩包中的 `MHGU Type 5 Prototype` 文件夹替换旧版同名文件夹，或将它放进 Recomp 的 `mods` 文件夹。正式版沿用旧文件夹名，已有的加载顺序可以继续使用。
+1. 退出 Recomp。用压缩包中的 `MHGU Type 5 Prototype` 文件夹替换旧版同名文件夹，或将它放进 Recomp 的 `mods` 文件夹。已改名的整合包可直接替换原目录中的 `romfs/nativeNX/plugins/type5.nro`，避免重复加载。
 2. 在「选项 → 操作类型」里切换到类型 5，或打开「猎人笔记 → 操作类型」，向右切到第二页，选中类型 5 后确认。使用武器改键时，将「R摇杆的动作」设为类型 1。
 3. 选择类型后，按游戏原本的流程保存。类型 5 的选择随当前猎人的 `system` 存档保存，完全退出 Recomp 后也能恢复。切回类型 1～4 后同样需要在游戏内保存。
 

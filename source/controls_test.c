@@ -243,5 +243,13 @@ int type5_test(void)
     CHECK(MAP(CTX_PROWLER_CART, 0, false) == 0);
     CHECK(MAP(CTX_PROWLER_CART, BTN_X, false) == BTN_X);
     CHECK(MAP(CTX_PROWLER_CART, BTN_A | BTN_X, false) == BTN_X);
+    state = (Type5State){0};
+    CHECK(type5_weapon_context(TYPE5_PROWLER, false, true, 0x10, 80) == CTX_PROWLER_CANNON);
+    CHECK(type5_weapon_context(TYPE5_PROWLER, true, true, 0x10, 81) == CTX_PROWLER_CANNON);
+    CHECK(type5_weapon_context(TYPE5_PROWLER, false, true, 0x10, 82) != CTX_PROWLER_CANNON);
+    CHECK(MAP(CTX_PROWLER_CANNON, BTN_ZL | BTN_A, false) == (BTN_R | BTN_A));
+    CHECK(MAP(CTX_PROWLER_CANNON, BTN_ZL | BTN_L, false) == BTN_L);
+    CHECK(MAP(CTX_PROWLER_CANNON, BTN_X, false) == BTN_X);
+    CHECK(MAP(CTX_PROWLER_CANNON, 0, false) == 0);
     return 0;
 }

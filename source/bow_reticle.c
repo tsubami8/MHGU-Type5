@@ -13,7 +13,6 @@ extern ForgeHook forge_hook_create(void *, void *, void **);
 extern bool forge_graphics_isMenuOpen(void);
 extern bool type5_selected(void);
 extern bool type5_in_cart(void);
-extern bool type5_charging_boomerang(void);
 extern Viewport *igGetMainViewport(void);
 extern void *igGetForegroundDrawList_Nil(void);
 extern void ImDrawList_AddLine(void *, Vec2, Vec2, uint32_t, float);
@@ -42,6 +41,7 @@ enum {
     SHELL_PARAM = 0x1384, WEAPON_EQUIPMENT = 0x13c4, EQUIPMENT_ARROW_IDS = 0x4c4,
     WEAPON_TYPE_OFFSET = 0x14c, HUNTER_DRAWN = 0x114c,
     PROWLER_WEAPON_FLAGS = 0x2749, PROWLER_WEAPON_ID = 15,
+    MEGA_SHELL_SLOT = 0x4c, MEGA_AIM_ACTION = 50,
     BOWGUN_AMMO_OFFSET = 0x2b78, BOWGUN_SHELL_SLOT = 0x2a,
     MAX_HURT_SHAPES = 256, ENEMY_SLOTS = 10,
 };
@@ -57,7 +57,8 @@ static uintptr_t text, hunt_camera, collision_manager;
 static Update original_prepare_hit_shapes, original_update_quest_camera, original_aim_reticle_update;
 static bool ready;
 static volatile bool aim_reticle_enabled;
-static volatile unsigned boomerang_matrix;
+static volatile unsigned prowler_matrix;
+static volatile bool prowler_hud;
 uintptr_t type5_bow_guide_resume, type5_bow_hurt_shapes_resume;
 volatile uintptr_t type5_bow_guide_hunter;
 volatile unsigned type5_bow_hurt_shapes_end;
@@ -387,12 +388,56 @@ static unsigned classify_bowgun(const Arrow *shot, bool valid_shot, Vec3 anchor,
     return 1;
 }
 
-static unsigned classify_target_only(Vec3 anchor, unsigned area)
+// The maximum reach of uShell 0x4c is measured from the launch offset.
+// GU 0x643d6c uses the actor yaw and asymmetric stick pitch, not the
+// HUD's slightly elevated sight ray. At turnaround the attack capsule
+// spans about two units with a 150-unit radius.
+static bool mega_overlap(uintptr_t hunter, unsigned area, unsigned enemy,
+                         const HurtShape *shapes, unsigned count)
+{
+    static uint32_t query[SHELL_PARAM / 4 + 1];
+    const uintptr_t manager = u32(game(SHELL_MANAGER));
+    if (!manager) return false;
+    query[SHELL_PARAM / 4] = u32(manager + 0x1c + MEGA_SHELL_SLOT * 4);
+    if (!query[SHELL_PARAM / 4]) return false;
+    const uintptr_t shell = (uintptr_t)query;
+    const Vec3 *offset = ((ArrowVector)game(ARROW_VECTOR))(shell, 0);
+    const float reach = ((ArrowFloat)game(ARROW_COMMON_FLOAT))(shell, 2, 0);
+    if (!offset || !(reach > 0 && reach < 12000)) return false;
+    const float yaw = (uint16_t)u32(hunter + 0xfec) * 0.00009587379924f;
+    const float stick = f32(hunter + 0x14b8);
+    const float pitch = -stick * (stick < 0 ? 0.00261799388f : 0.00523598776f);
+    const Vec3 origin = add(vec(hunter + 0x40), rotate(*offset, 0, yaw));
+    const Vec3 end = add(origin, rotate((Vec3){0,0,reach,0}, pitch, yaw));
+    for (unsigned i = 0; i < count; i++) {
+        const HurtShape *shape = &shapes[i];
+        if (shape->enemy != enemy) continue;
+        Vec3 closest = shape->a;
+        if (shape->kind != 1) {
+            const Vec3 axis = sub(shape->b, shape->a);
+            const float length2 = dot(axis, axis);
+            if (length2 > 0.001f) {
+                float t = dot(sub(end, shape->a), axis) / length2;
+                closest = add(closest, scale(axis, t < 0 ? 0 : t > 1 ? 1 : t));
+            }
+        }
+        const Vec3 gap = sub(end, closest);
+        const float radius = 150.0f + shape->radius;
+        if (dot(gap, gap) <= radius * radius)
+            return !blocked(origin, end, area);
+    }
+    return false;
+}
+
+static unsigned classify_support(Vec3 anchor, unsigned area, uintptr_t mega_hunter)
 {
     static HurtShape shapes[MAX_HURT_SHAPES];
     const unsigned count = collect_shapes(area, shapes);
     if (!count) return 0;
-    return sight_target(anchor, shapes, count, area).enemy ? 2 : 0;
+    const Hit hit = sight_target(anchor, shapes, count, area);
+    if (!hit.enemy) return 0;
+    if (mega_hunter && !mega_overlap(mega_hunter, area, hit.enemy, shapes, count)) return 1;
+    return 2;
 }
 
 static bool project(Vec3 point, Vec2 *ndc)
@@ -462,6 +507,7 @@ static void draw_reticle(void *draw, Vec2 c, float s, unsigned mode)
 void type5_bow_reticle_draw(uintptr_t hunter, bool bow_enabled)
 {
     type5_bow_guide_hunter = 0;
+    prowler_hud = false;
     aim_reticle_enabled = ready && hunter != 0;
     if (!ready || !hunter || !hunt_camera || u32(hunt_camera + CAMERA_HUNTER) != hunter ||
         forge_graphics_isMenuOpen() || ((unsigned (*)(void))game(GUIDE_SUPPRESSED))()) return;
@@ -471,6 +517,7 @@ void type5_bow_reticle_draw(uintptr_t hunter, bool bow_enabled)
 
     const uintptr_t equipment = u32(hunter + WEAPON_EQUIPMENT);
     const unsigned weapon = equipment ? u32(equipment + WEAPON_TYPE_OFFSET) : 0xff;
+    prowler_hud = weapon == PROWLER_WEAPON_ID;
     const bool drawn = weapon == PROWLER_WEAPON_ID
         ? (u8(hunter + PROWLER_WEAPON_FLAGS) & 1u) != 0
         : u8(hunter + HUNTER_DRAWN) != 0;
@@ -510,10 +557,8 @@ void type5_bow_reticle_draw(uintptr_t hunter, bool bow_enabled)
     if (cart) {
         if (!((Query)u32(vtable + 0x6e0))(hunter)) return;
         kind = 0xb;
-    } else if (weapon == PROWLER_WEAPON_ID && drawn && type5_charging_boomerang()) {
-        // Wait for the game's aim camera, including its transition after ZL.
-        kind = boomerang_matrix;
-        if (!kind) return;
+    } else if (weapon == PROWLER_WEAPON_ID && prowler_matrix) {
+        kind = prowler_matrix;
     } else if (!drawn) {
         typedef unsigned (*IsBallista)(uintptr_t, unsigned, unsigned);
         if (((IsBallista)game(IS_BALLISTA))(hunter, 1, 0) != 1 ||
@@ -524,13 +569,14 @@ void type5_bow_reticle_draw(uintptr_t hunter, bool bow_enabled)
     if (!aim_matrix(hunter, kind, &muzzle, &forward)) return;
     const Vec3 anchor = add(muzzle, scale(forward, 1000.0f));
     if (!project_to_screen(anchor, &c, &s)) return;
-    draw_reticle(draw, c, s, classify_target_only(anchor, area));
+    const bool mega = kind == 0xd && (u32(hunter + 0x2508) >> 16) == MEGA_AIM_ACTION;
+    draw_reticle(draw, c, s, classify_support(anchor, area, mega ? hunter : 0));
 }
 
 static void update_aim_reticle(uintptr_t widget)
 {
     original_aim_reticle_update(widget);
-    boomerang_matrix = 0;
+    prowler_matrix = 0;
     if (!ready || !type5_selected()) return;
     const uintptr_t gui = u32(widget + 0x24);
     if (!gui) return;
@@ -538,12 +584,12 @@ static void update_aim_reticle(uintptr_t widget)
     const GuiSetVisible set_visible = (GuiSetVisible)game(GUI_SET_VISIBLE);
     const unsigned mode = u32(widget + 0x54);
     const unsigned branch = u32(widget + 0x4c);
-    // Match GU's widget dispatch at 0x81e70c. Other support moves keep their HUD.
-    if (aim_reticle_enabled && branch == 0 && (mode == 5 || mode == 6) &&
-        type5_charging_boomerang())
-        boomerang_matrix = mode == 5 ? 0xd : 0xe;
+    // Follow the native widget so startup, release, and non-aimed throws
+    // retain their original timing even when the weapon is sheathed.
+    if (prowler_hud && branch == 0 && (mode == 5 || mode == 6))
+        prowler_matrix = mode == 5 ? 0xd : 0xe;
     if (aim_reticle_enabled && branch == 0 &&
-        (mode <= 2 || (mode == 3 && type5_in_cart()) || boomerang_matrix)) {
+        (mode <= 2 || (mode == 3 && type5_in_cart()) || prowler_matrix)) {
         set_visible(gui, 3, 0);
         set_visible(gui, 2, 0);
     }
