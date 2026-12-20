@@ -23,6 +23,7 @@ extern bool igCheckbox(const char *label, bool *value);
 extern void wheel_cancel_gesture(void) __attribute__((weak, visibility("default")));
 extern bool type5_bow_reticle_init(uintptr_t main_text);
 bool type5_in_cart(void);
+bool type5_charging_boomerang(void);
 extern void type5_bow_reticle_draw(uintptr_t hunter, bool bow_enabled);
 
 // Relative to ExeFS main, build FB08F1D20FD1204FE7070672777F869B.
@@ -56,6 +57,12 @@ bool type5_in_cart(void)
 {
     return inputs.previous_context == CTX_PROWLER_CART;
 }
+
+bool type5_charging_boomerang(void)
+{
+    return inputs.previous_context == CTX_PROWLER_CHARGE;
+}
+
 static unsigned hunt_updates, hunt_age;
 static unsigned pad_updates;
 static uintptr_t last_pad_view;

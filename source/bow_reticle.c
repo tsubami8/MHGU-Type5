@@ -13,6 +13,7 @@ extern ForgeHook forge_hook_create(void *, void *, void **);
 extern bool forge_graphics_isMenuOpen(void);
 extern bool type5_selected(void);
 extern bool type5_in_cart(void);
+extern bool type5_charging_boomerang(void);
 extern Viewport *igGetMainViewport(void);
 extern void *igGetForegroundDrawList_Nil(void);
 extern void ImDrawList_AddLine(void *, Vec2, Vec2, uint32_t, float);
@@ -56,6 +57,7 @@ static uintptr_t text, hunt_camera, collision_manager;
 static Update original_prepare_hit_shapes, original_update_quest_camera, original_aim_reticle_update;
 static bool ready;
 static volatile bool aim_reticle_enabled;
+static volatile unsigned boomerang_matrix;
 uintptr_t type5_bow_guide_resume, type5_bow_hurt_shapes_resume;
 volatile uintptr_t type5_bow_guide_hunter;
 volatile unsigned type5_bow_hurt_shapes_end;
@@ -385,7 +387,7 @@ static unsigned classify_bowgun(const Arrow *shot, bool valid_shot, Vec3 anchor,
     return 1;
 }
 
-static unsigned classify_ballista(Vec3 anchor, unsigned area)
+static unsigned classify_target_only(Vec3 anchor, unsigned area)
 {
     static HurtShape shapes[MAX_HURT_SHAPES];
     const unsigned count = collect_shapes(area, shapes);
@@ -504,23 +506,31 @@ void type5_bow_reticle_draw(uintptr_t hunter, bool bow_enabled)
 
     // GU widget mode 3 uses the cart sight query and matrix kind 0xb.
     const bool cart = weapon == PROWLER_WEAPON_ID && type5_in_cart();
+    unsigned kind;
     if (cart) {
         if (!((Query)u32(vtable + 0x6e0))(hunter)) return;
+        kind = 0xb;
+    } else if (weapon == PROWLER_WEAPON_ID && drawn && type5_charging_boomerang()) {
+        // Wait for the game's aim camera, including its transition after ZL.
+        kind = boomerang_matrix;
+        if (!kind) return;
     } else if (!drawn) {
         typedef unsigned (*IsBallista)(uintptr_t, unsigned, unsigned);
         if (((IsBallista)game(IS_BALLISTA))(hunter, 1, 0) != 1 ||
             ((Query)u32(vtable + 0x1c8))(hunter) == 1) return;
+        kind = 0xc;
     } else return;
     Vec3 muzzle, forward;
-    if (!aim_matrix(hunter, cart ? 0xb : 0xc, &muzzle, &forward)) return;
+    if (!aim_matrix(hunter, kind, &muzzle, &forward)) return;
     const Vec3 anchor = add(muzzle, scale(forward, 1000.0f));
     if (!project_to_screen(anchor, &c, &s)) return;
-    draw_reticle(draw, c, s, classify_ballista(anchor, area));
+    draw_reticle(draw, c, s, classify_target_only(anchor, area));
 }
 
 static void update_aim_reticle(uintptr_t widget)
 {
     original_aim_reticle_update(widget);
+    boomerang_matrix = 0;
     if (!ready || !type5_selected()) return;
     const uintptr_t gui = u32(widget + 0x24);
     if (!gui) return;
@@ -528,7 +538,12 @@ static void update_aim_reticle(uintptr_t widget)
     const GuiSetVisible set_visible = (GuiSetVisible)game(GUI_SET_VISIBLE);
     const unsigned mode = u32(widget + 0x54);
     const unsigned branch = u32(widget + 0x4c);
-    if (aim_reticle_enabled && branch == 0 && (mode <= 2 || (mode == 3 && type5_in_cart()))) {
+    // Match GU's widget dispatch at 0x81e70c. Other support moves keep their HUD.
+    if (aim_reticle_enabled && branch == 0 && (mode == 5 || mode == 6) &&
+        type5_charging_boomerang())
+        boomerang_matrix = mode == 5 ? 0xd : 0xe;
+    if (aim_reticle_enabled && branch == 0 &&
+        (mode <= 2 || (mode == 3 && type5_in_cart()) || boomerang_matrix)) {
         set_visible(gui, 3, 0);
         set_visible(gui, 2, 0);
     }
