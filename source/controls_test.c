@@ -231,5 +231,17 @@ int type5_test(void)
     CHECK(MAP(CTX_PROWLER_CART, BTN_R | BTN_A | BTN_B, false) == (BTN_A | BTN_B));
     CHECK(MAP(CTX_PROWLER_CART, BTN_ZL | BTN_X, false) == (BTN_R | BTN_X));
     CHECK(MAP(CTX_PROWLER_CART, BTN_ZR | BTN_Y, false) == BTN_Y);
+    CHECK(MAP(CTX_PROWLER_CART, BTN_L | BTN_ZR, false) == BTN_L);
+    CHECK(MAP(CTX_PROWLER_CART, BTN_ZR, false) == (BTN_X | BTN_A));
+    CHECK(MAP(CTX_PROWLER_CART, BTN_ZL | BTN_ZR, false) == (BTN_R | BTN_X | BTN_A));
+    CHECK(MAP(CTX_PROWLER_CART, BTN_ZL, false) == BTN_R);
+    CHECK(MAP(CTX_PROWLER_CART, BTN_X | BTN_A, false) == 0);
+    CHECK(MAP(CTX_PROWLER_CART, BTN_A, false) == 0);
+    CHECK(MAP(CTX_PROWLER_CART, 0, false) == 0);
+    CHECK(MAP(CTX_PROWLER_CART, BTN_A, false) == BTN_A);
+    CHECK(MAP(CTX_PROWLER_CART, BTN_A | BTN_X, false) == BTN_A);
+    CHECK(MAP(CTX_PROWLER_CART, 0, false) == 0);
+    CHECK(MAP(CTX_PROWLER_CART, BTN_X, false) == BTN_X);
+    CHECK(MAP(CTX_PROWLER_CART, BTN_A | BTN_X, false) == BTN_X);
     return 0;
 }

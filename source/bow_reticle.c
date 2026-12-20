@@ -12,6 +12,7 @@ typedef struct ForgeHook {
 extern ForgeHook forge_hook_create(void *, void *, void **);
 extern bool forge_graphics_isMenuOpen(void);
 extern bool type5_selected(void);
+extern bool type5_in_cart(void);
 extern Viewport *igGetMainViewport(void);
 extern void *igGetForegroundDrawList_Nil(void);
 extern void ImDrawList_AddLine(void *, Vec2, Vec2, uint32_t, float);
@@ -501,16 +502,20 @@ void type5_bow_reticle_draw(uintptr_t hunter, bool bow_enabled)
         return;
     }
 
-    if (!drawn) {
+    // GU widget mode 3 uses the cart sight query and matrix kind 0xb.
+    const bool cart = weapon == PROWLER_WEAPON_ID && type5_in_cart();
+    if (cart) {
+        if (!((Query)u32(vtable + 0x6e0))(hunter)) return;
+    } else if (!drawn) {
         typedef unsigned (*IsBallista)(uintptr_t, unsigned, unsigned);
         if (((IsBallista)game(IS_BALLISTA))(hunter, 1, 0) != 1 ||
             ((Query)u32(vtable + 0x1c8))(hunter) == 1) return;
-        Vec3 muzzle, forward;
-        if (!aim_matrix(hunter, 0xc, &muzzle, &forward)) return;
-        const Vec3 anchor = add(muzzle, scale(forward, 1000.0f));
-        if (!project_to_screen(anchor, &c, &s)) return;
-        draw_reticle(draw, c, s, classify_ballista(anchor, area));
-    }
+    } else return;
+    Vec3 muzzle, forward;
+    if (!aim_matrix(hunter, cart ? 0xb : 0xc, &muzzle, &forward)) return;
+    const Vec3 anchor = add(muzzle, scale(forward, 1000.0f));
+    if (!project_to_screen(anchor, &c, &s)) return;
+    draw_reticle(draw, c, s, classify_ballista(anchor, area));
 }
 
 static void update_aim_reticle(uintptr_t widget)
@@ -523,7 +528,7 @@ static void update_aim_reticle(uintptr_t widget)
     const GuiSetVisible set_visible = (GuiSetVisible)game(GUI_SET_VISIBLE);
     const unsigned mode = u32(widget + 0x54);
     const unsigned branch = u32(widget + 0x4c);
-    if (aim_reticle_enabled && branch == 0 && mode <= 2) {
+    if (aim_reticle_enabled && branch == 0 && (mode <= 2 || (mode == 3 && type5_in_cart()))) {
         set_visible(gui, 3, 0);
         set_visible(gui, 2, 0);
     }

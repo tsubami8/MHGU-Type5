@@ -150,6 +150,15 @@ uint32_t type5_map(Type5State *state, enum Type5Context context, uint32_t native
         return mapped;
     }
     if (context == CTX_PROWLER_CART) {
+        const uint32_t combo = BTN_X | BTN_A;
+        if (!(held & (BTN_L | BTN_Y))) {
+            if (held & BTN_ZR) mapped |= combo;
+            else if ((held & combo) == combo) {
+                // Keep the first held attack. A simultaneous chord stays silent until release.
+                state->blocked |= pressed & combo;
+                mapped &= ~state->blocked;
+            }
+        }
         mapped &= ~BTN_R;
         if (held & BTN_ZL) mapped |= BTN_R;
         return mapped;
